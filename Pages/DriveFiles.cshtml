@@ -241,13 +241,14 @@
             <!-- 리스트 뷰 -->
             <div id="listView" class="rounded-xl border overflow-hidden" style="background:var(--bg2); border-color:var(--bg3)">
                 <div class="grid grid-cols-12 gap-2 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider border-b items-center" style="color:var(--fg3); border-color:var(--bg3)">
-                    <div class="col-span-6 sm:col-span-5 flex items-center gap-2">
+                    <!-- 휴대폰: 이름 8칸·크기 2칸·작업 2칸 (예전 6/3/3 이라 이름이 몇 글자만 보였음) -->
+                    <div class="col-span-8 sm:col-span-5 flex items-center gap-2">
                         <input type="checkbox" id="selectAll" class="chk" onchange="toggleSelectAll(this.checked)" />
                         <span class="cursor-pointer" onclick="toggleSortByName()">이름</span>
                     </div>
                     <div class="col-span-3 hidden sm:block cursor-pointer" onclick="toggleSortByDate()">수정일</div>
-                    <div class="col-span-3 sm:col-span-2 text-right cursor-pointer" onclick="toggleSortBySize()">크기</div>
-                    <div class="col-span-3 sm:col-span-2 text-right">작업</div>
+                    <div class="col-span-2 text-right cursor-pointer" onclick="toggleSortBySize()">크기</div>
+                    <div class="col-span-2 text-right">작업</div>
                 </div>
                 <div id="fileBody"></div>
             </div>
@@ -598,17 +599,18 @@ function renderListRow(f, idx) {
                  onclick="rowClick(event,${f.id},${idx})"
                  ondblclick="rowDblClick(${f.id},${f.isFolder},'${esc(f.fileName)}')"
                  oncontextmenu="${ctxHandler}" ${dropAttr}>
-        <div class="col-span-6 sm:col-span-5 flex items-center gap-2.5 min-w-0">
+        <div class="col-span-8 sm:col-span-5 flex items-center gap-2.5 min-w-0">
             <input type="checkbox" class="chk" ${chk} onclick="event.stopPropagation();toggleSelect(${f.id},${idx})" />
             <i data-lucide="${icon}" class="w-5 h-5 shrink-0" style="${clr}"></i>
-            <span class="truncate text-sm">${escapeHtml(f.fileName)}</span>
+            <!-- 긴 이름은 두 줄까지 보여 줌 (한 줄 말줄임이면 휴대폰에서 몇 글자만 보임) -->
+            <span class="line-clamp-2 text-sm leading-snug [overflow-wrap:anywhere]">${escapeHtml(f.fileName)}</span>
             <button onclick="event.stopPropagation();toggleStar(${f.id})" class="star-btn ${starred} shrink-0 ml-auto sm:ml-0" title="즐겨찾기">
                 <i data-lucide="star" class="w-3.5 h-3.5" ${f.isStarred?'style="fill:#eab308"':''}></i>
             </button>
         </div>
         <div class="col-span-3 hidden sm:block text-xs" style="color:var(--fg3)">${date}</div>
-        <div class="col-span-3 sm:col-span-2 text-right text-xs" style="color:var(--fg3)">${size}</div>
-        <div class="col-span-3 sm:col-span-2 flex justify-end gap-0.5">
+        <div class="col-span-2 text-right text-xs" style="color:var(--fg3)">${size}</div>
+        <div class="col-span-2 flex justify-end gap-0.5">
             ${!f.isFolder && currentView !== 'trash' ? `<button onclick="event.stopPropagation();openPreview(${f.id})" class="p-1.5 rounded-lg transition" style="color:var(--fg3)" title="미리보기"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>` : ''}
             <button onclick="event.stopPropagation();${ctxHandler}" class="p-1.5 rounded-lg transition" style="color:var(--fg3)" title="더보기"><i data-lucide="more-vertical" class="w-3.5 h-3.5"></i></button>
         </div>
