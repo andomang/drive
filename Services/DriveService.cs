@@ -6,22 +6,22 @@ namespace MetaSearch.Services;
 /// <summary>
 /// 개인 클라우드 드라이브 서비스.
 /// 인증(PBKDF2 해싱), 파일·폴더 CRUD, 즐겨찾기, 휴지통, 검색, 복사 등.
-/// 물리 저장소: /mnt/ssd/drive/{userId}/ (관리자·회원 모두 SSD — 회원용 HDD는 유전원 허브를 달 때까지 보류)
+/// 물리 저장소: /mnt/ssd/drive/{userId}/ 또는 /mnt/hdd/drive/{userId}/ — 계정마다 drive_users.storage 에 정해 둠
+///   (처음 쓸 때 관리자는 SSD, 일반 회원은 HDD 로 정해지고, 관리자 화면에서 바꾸면 파일까지 옮김)
 /// </summary>
 public class DriveService
 {
     private readonly DbService _db;
 
-    // 관리자 파일은 SSD, 일반 회원 파일은 HDD에 저장
-    // drive 폴더는 디스크 '안'에 만들어 둠 → 디스크가 빠지면 폴더도 안 보여서 StorageOnline()이 false가 됨
-    private const string ADMIN_ROOT = "/mnt/ssd/drive";
-    // shortcut: 1TB HDD를 버스 전원으로 꽂으면 회전 시작 때 전원이 모자라 연결이 끊겨서(2026-11-23 5번),
-    //   유전원 USB 허브를 달 때까지 회원도 SSD에 둠. 허브를 단 뒤 회원 폴더를 /mnt/hdd/drive 로 옮기고 이 값을 되돌릴 것
-    private const string MEMBER_ROOT = "/mnt/ssd/drive";
+    // 두 저장소. drive 폴더는 디스크 '안'에 만들어 둠 → 디스크가 빠지면 폴더도 안 보여서 StorageOnline()이 false가 됨
+    //   SSD(173GB): 관리자 기본 / HDD(1TB, 유전원 허브에 연결): 일반 회원 기본
+    private const string SSD_ROOT = "/mnt/ssd/drive";
+    private const string HDD_ROOT = "/mnt/hdd/drive";
 
-    // 경로 계산은 요청마다 여러 번 일어나므로 관리자 여부를 기억해 둠 (권한 검사는 캐시 없이 IsAdmin으로 따로 함)
-    // shortcut: 관리자 지정/해제는 서버를 재시작해야 저장 위치에 반영됨 — 자주 바뀌게 되면 만료 시간을 둘 것
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<int, bool> _adminCache = new();
+    // 경로 계산은 요청마다 여러 번 일어나므로 계정별 저장소 경로를 기억해 둠 (SetStorage 가 바꿀 때 함께 갱신)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<int, string> _rootCache = new();
+    // 저장소를 옮기는 중인 계정 — 이 동안은 StorageOnline()이 false 라서 새 업로드가 옛 폴더에 들어가지 않음
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<int, byte> _moving = new();
 
     // PBKDF2 해싱 설정 — OWASP 권장 수준
     private const int SALT_SIZE = 16;
@@ -89,6 +89,8 @@ public class DriveService
         conn.Execute("CREATE UNIQUE INDEX IF NOT EXISTS drive_users_username_uq ON drive_users (username)");
         // 회원별 용량 한도(바이트). NULL이면 기본값(MEMBER_QUOTA) — 관리자 화면에서 회원마다 조절
         conn.Execute("ALTER TABLE drive_users ADD COLUMN IF NOT EXISTS quota_bytes BIGINT");
+        // 계정별 저장소 'ssd' / 'hdd'. NULL 이면 처음 쓸 때 정해서 적어 둠 (StorageOf)
+        conn.Execute("ALTER TABLE drive_users ADD COLUMN IF NOT EXISTS storage TEXT");
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -221,10 +223,87 @@ public class DriveService
     }
 
     /// <summary>이 계정의 저장소 루트 (관리자 SSD / 회원 HDD)</summary>
-    private string RootFor(int userId) => _adminCache.GetOrAdd(userId, IsAdmin) ? ADMIN_ROOT : MEMBER_ROOT;
+    private string RootFor(int userId) => _rootCache.GetOrAdd(userId, id => StorageOf(id) == "ssd" ? SSD_ROOT : HDD_ROOT);
 
-    /// <summary>저장 디스크가 연결돼 있는지 — HDD가 빠진 채 쓰면 SSD의 빈 마운트 폴더에 몰래 저장되므로 쓰기 전에 반드시 확인</summary>
-    public bool StorageOnline(int userId) => Directory.Exists(RootFor(userId));
+    /// <summary>
+    /// 이 계정의 저장소 이름 ('ssd' / 'hdd'). 아직 정해지지 않았으면 관리자는 SSD, 회원은 HDD 로 정해 DB 에 적어 둠
+    /// → 나중에 관리자 지정/해제가 바뀌어도 파일이 있는 디스크는 그대로 (옮기는 건 SetStorage 로만)
+    /// </summary>
+    private string StorageOf(int userId)
+    {
+        using var conn = _db.OpenConnection();
+        var row = conn.QueryFirstOrDefault<(string? Storage, int Admin)>(
+            @"SELECT d.storage, COALESCE(m.isadmin, 0) FROM drive_users d
+              LEFT JOIN members m ON TRIM(m.userid) = d.username WHERE d.id = @userId", new { userId });
+        if (row.Storage == "ssd" || row.Storage == "hdd") return row.Storage;
+        string pick = row.Admin == 1 ? "ssd" : "hdd";
+        conn.Execute("UPDATE drive_users SET storage = @pick WHERE id = @userId AND storage IS NULL", new { pick, userId });
+        return pick;
+    }
+
+    /// <summary>
+    /// 관리자용: 계정의 저장소를 바꾸고 파일 폴더를 새 디스크로 옮김. 성공하면 null, 실패하면 이유(한국어)
+    ///   순서: 복사 → 개수·크기 검증 → DB 변경 → 옛 폴더 삭제 (중간에 실패하면 옛 폴더가 그대로 남아 파일을 잃지 않음)
+    /// </summary>
+    // shortcut: 옮기는 동안(수 GB면 수십 초) 요청이 기다림 — 수백 GB 계정이 생기면 백그라운드 작업으로 바꿀 것
+    public string? SetStorage(int userId, string storage)
+    {
+        if (storage != "ssd" && storage != "hdd") return "저장소는 ssd 또는 hdd 만 됩니다.";
+        string oldRoot = RootFor(userId), newRoot = storage == "ssd" ? SSD_ROOT : HDD_ROOT;
+        if (oldRoot == newRoot) return null;
+        if (!Directory.Exists(oldRoot) || !Directory.Exists(newRoot)) return "SSD 또는 HDD 가 연결돼 있지 않습니다.";
+        if (!_moving.TryAdd(userId, 0)) return "이미 옮기는 중입니다.";
+        try
+        {
+            string src = Path.Combine(oldRoot, userId.ToString()), dst = Path.Combine(newRoot, userId.ToString());
+            bool hasFiles = Directory.Exists(src);
+            if (hasFiles)
+            {
+                var files = new DirectoryInfo(src).GetFiles("*", SearchOption.AllDirectories);
+                long need = files.Sum(f => f.Length);
+                // 새 디스크에 옮길 크기 + 여유 1GB 가 없으면 시작하지 않음
+                if (new DriveInfo(Path.GetDirectoryName(newRoot)!).AvailableFreeSpace < need + (1L << 30))
+                    return "옮길 디스크에 남은 공간이 부족합니다.";
+                // 대상에 이미 파일이 있으면 덮어쓰지 않음 (예전에 옮기다 남은 것일 수 있어 사람이 확인해야 함)
+                if (Directory.Exists(dst) && Directory.EnumerateFileSystemEntries(dst).Any())
+                    return "옮길 디스크에 이 계정 폴더가 이미 있고 비어 있지 않습니다. 서버에서 확인이 필요합니다.";
+                Directory.CreateDirectory(dst);
+                foreach (var f in files)
+                {
+                    string to = Path.Combine(dst, Path.GetRelativePath(src, f.FullName));
+                    Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                    f.CopyTo(to, overwrite: false);
+                }
+                // 검증: 파일 개수와 전체 크기가 같아야 함
+                var copied = new DirectoryInfo(dst).GetFiles("*", SearchOption.AllDirectories);
+                if (copied.Length != files.Length || copied.Sum(f => f.Length) != need)
+                {
+                    Directory.Delete(dst, true);   // 덜 된 복사본만 지우고 원본은 그대로
+                    return "복사한 파일이 원본과 달라 옮기지 않았습니다.";
+                }
+            }
+            using (var conn = _db.OpenConnection())
+                conn.Execute("UPDATE drive_users SET storage = @storage WHERE id = @userId", new { storage, userId });
+            _rootCache[userId] = newRoot;
+            if (hasFiles)
+            {
+                try { Directory.Delete(src, true); }
+                catch (Exception ex) { Console.WriteLine($"[Drive] 옛 폴더 삭제 실패(파일은 새 디스크에 있음): {src} {ex.Message}"); }
+            }
+            Console.WriteLine($"[Drive] 저장소 이동: user={userId} {oldRoot} -> {newRoot}");
+            return null;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[Drive] 저장소 이동 실패: user={userId} {ex.Message}");
+            return "옮기는 중 오류가 났습니다. 원본 파일은 그대로 있습니다.";
+        }
+        finally { _moving.TryRemove(userId, out _); }
+    }
+
+    /// <summary>저장 디스크가 연결돼 있는지 — HDD가 빠진 채 쓰면 SSD의 빈 마운트 폴더에 몰래 저장되므로 쓰기 전에 반드시 확인
+    /// (저장소를 옮기는 중에도 false → 옛 폴더에 새 파일이 들어가지 않음)</summary>
+    public bool StorageOnline(int userId) => !_moving.ContainsKey(userId) && Directory.Exists(RootFor(userId));
 
     /// <summary>디스크 전체·남은 용량 표시용 마운트 경로 (/mnt/ssd 또는 /mnt/hdd)</summary>
     public string StorageMount(int userId) => Path.GetDirectoryName(RootFor(userId))!;
@@ -581,11 +660,12 @@ public class DriveService
                      COALESCE(SUM(f.file_size) FILTER (WHERE f.is_folder = FALSE), 0) AS Usage,
                      COUNT(f.id) FILTER (WHERE f.is_folder = FALSE) AS Files,
                      COALESCE(m.isadmin, 0) = 1 AS IsAdmin,
-                     d.quota_bytes AS QuotaBytes
+                     d.quota_bytes AS QuotaBytes,
+                     COALESCE(d.storage, CASE WHEN COALESCE(m.isadmin, 0) = 1 THEN 'ssd' ELSE 'hdd' END) AS Storage
               FROM drive_users d
               LEFT JOIN members m ON TRIM(m.userid) = d.username
               LEFT JOIN drive_files f ON f.user_id = d.id
-              GROUP BY d.id, d.username, m.nickname, m.isadmin, d.quota_bytes
+              GROUP BY d.id, d.username, m.nickname, m.isadmin, d.quota_bytes, d.storage
               ORDER BY Usage DESC, d.username").ToList();
     }
 }
@@ -601,6 +681,8 @@ public class DriveUserRow
     public bool IsAdmin { get; set; }
     /// <summary>따로 정한 한도(바이트). null이면 기본값</summary>
     public long? QuotaBytes { get; set; }
+    /// <summary>저장소 'ssd' / 'hdd'</summary>
+    public string Storage { get; set; } = "hdd";
 }
 
 /// <summary>드라이브 파일/폴더 DTO</summary>

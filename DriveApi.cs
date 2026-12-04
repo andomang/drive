@@ -723,6 +723,17 @@ public static class DriveApi
             return Results.Json(new { ok = true, quota = bytes ?? DriveService.MEMBER_QUOTA });
         });
 
+        // 계정 저장소 바꾸기 — { user: 드라이브 계정 id, storage: "ssd" | "hdd" }. 파일 폴더도 새 디스크로 옮김
+        app.MapPost("/api/drive/admin/storage", async (HttpContext ctx, DriveService drive) =>
+        {
+            if (DriveAdminAuth(ctx, drive) == null) return Results.Unauthorized();
+            var body = await ctx.Request.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            if (!body.TryGetProperty("user", out var u) || !u.TryGetInt32(out int target)) return Results.BadRequest();
+            string storage = body.TryGetProperty("storage", out var s) && s.ValueKind == System.Text.Json.JsonValueKind.String ? s.GetString()! : "";
+            string? err = drive.SetStorage(target, storage);
+            return err == null ? Results.Json(new { ok = true, storage }) : Results.Json(new { ok = false, error = err }, statusCode: 409);
+        });
+
         // 회원 드라이브의 폴더 내용
         app.MapGet("/api/drive/admin/list", (HttpContext ctx, DriveService drive) =>
         {
