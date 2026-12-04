@@ -69,6 +69,7 @@
         <header class="topbar">
             <a href="/" class="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>domang.org</a>
             <div class="top-actions">
+                <partial name="_SiteNav" model='@("projects")' />
                 <button type="button" class="theme-btn" id="themeBtn" aria-label="다크 모드로 바꾸기">
                     <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
                     <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
@@ -81,7 +82,7 @@
             <!-- 첫 화면: 제목 / 한 문단 / 상태 -->
             <section class="hero">
                 <h1>Cloud Drive</h1>
-                <p class="lede">파일 업로드·다운로드와 폴더 관리, 청크 업로드로 대용량 파일까지 다루는 개인 클라우드 드라이브입니다. 라즈베리파이 4의 SSD에서 직접 운영합니다.</p>
+                <p class="lede">파일 업로드·다운로드와 폴더 관리, 청크 업로드로 대용량 파일까지 다루는 개인 클라우드 드라이브입니다. 라즈베리파이 4에 연결한 SSD·HDD에서 직접 운영합니다.</p>
                 <div class="facts"><span class="status"><span class="dot"></span>운영 중</span><span>2026</span><span>회원 전용</span></div>
             </section>
 
@@ -102,8 +103,28 @@
                         <li><h3>청크 업로드</h3><p>대용량 파일을 여러 조각으로 나누어 업로드합니다. 네트워크 중단에도 이어받기가 가능합니다.</p></li>
                         <li><h3>폴더 관리</h3><p>폴더 생성·이동·삭제, 파일 이름 변경 등 직관적인 파일 탐색기 인터페이스를 제공합니다.</p></li>
                         <li><h3>파일 다운로드 &amp; 미리보기</h3><p>파일을 바로 다운로드하거나 이미지·텍스트 파일은 브라우저에서 미리보기할 수 있습니다.</p></li>
-                        <li><h3>회원마다 5GB</h3><p>domang 통합 계정으로 로그인하면 회원마다 따로 5GB 저장 공간이 생깁니다. 기존 가입자도 처음 들어올 때 바로 받습니다. 라즈베리파이에 연결한 SSD에서 직접 서빙합니다.</p></li>
+                        <li><h3>회원마다 5GB</h3><p>domang 통합 계정으로 로그인하면 회원마다 따로 5GB 저장 공간이 생깁니다. 기존 가입자도 처음 들어올 때 바로 받습니다. 라즈베리파이에 연결한 1TB HDD에 저장합니다.</p></li>
                     </ul>
+                </div>
+            </section>
+
+            <!-- 만든 이유 -->
+            <section class="block">
+                <h2>만든 이유</h2>
+                <div class="text">
+                    <p>휴대폰 사진이나 과제 파일을 컴퓨터로 옮길 때마다 메신저나 이메일로 자기 자신에게 보내는 일이 번거로웠습니다. 상용 클라우드는 편하지만 무료 용량이 금방 차고, 파일이 실제로 어디에 어떻게 저장되는지 알 수 없습니다.</p>
+                    <p>Cloud Drive는 집에 있는 라즈베리파이를 저장소로 쓰는 작은 클라우드입니다. 업로드·다운로드·폴더 관리처럼 꼭 필요한 기능만 두되, 대용량 파일이 중간에 끊겨도 이어서 올릴 수 있게 만들었습니다. 파일을 어디에 저장하고 어떻게 지키는지 직접 설계하면서 저장 장치와 보안을 공부하는 프로젝트이기도 합니다.</p>
+                </div>
+            </section>
+
+            <!-- 사용 방법 -->
+            <section class="block">
+                <h2>사용 방법</h2>
+                <div class="text">
+                    <p><strong>1. 로그인</strong> — domang 통합 계정으로 로그인하면 드라이브가 바로 열립니다. 처음 들어오는 회원도 따로 가입할 필요 없이 5GB 공간이 생깁니다.</p>
+                    <p><strong>2. 올리기</strong> — 파일을 끌어다 놓거나 업로드 버튼으로 고릅니다. 큰 파일은 자동으로 여러 조각으로 나뉘어 올라가고, 진행률이 표시됩니다.</p>
+                    <p><strong>3. 정리</strong> — 폴더를 만들고 파일을 옮기거나 이름을 바꿀 수 있습니다. 지운 파일은 휴지통으로 가서 복구할 수 있고, 휴지통에서 지우면 완전히 삭제됩니다.</p>
+                    <p><strong>4. 보기·받기</strong> — 사진·동영상·음악·PDF·텍스트는 브라우저에서 바로 열어 보고, 다른 파일은 내려받습니다.</p>
                 </div>
             </section>
 
@@ -117,9 +138,31 @@
                     <table class="stack">
                         <tr><th scope="row">서버</th><td>ASP.NET Core 8 · Razor Pages</td></tr>
                         <tr><th scope="row">데이터</th><td>PostgreSQL</td></tr>
-                        <tr><th scope="row">저장</th><td>SSD · 청크 업로드</td></tr>
-                        <tr><th scope="row">운영</th><td>Raspberry Pi 4 · Nginx</td></tr>
+                        <tr><th scope="row">저장</th><td>SSD · 1TB HDD (유전원 USB 허브) · 청크 업로드</td></tr>
+                        <tr><th scope="row">운영</th><td>Raspberry Pi 4 · Kestrel · Cloudflare Tunnel</td></tr>
                     </table>
+                </div>
+            </section>
+
+            <!-- 저장 방식 -->
+            <section class="block">
+                <h2>저장 방식</h2>
+                <div class="text">
+                    <p>파일은 라즈베리파이에 연결한 저장 장치에 저장됩니다. 회원 파일은 1TB 하드디스크(HDD)에, 관리용 파일은 SSD에 두어 용도에 맞게 나눴습니다. 하드디스크는 전원이 따로 들어가는 USB 허브에 연결해, 큰 파일을 올릴 때 전원이 모자라 연결이 끊기지 않게 했습니다.</p>
+                    <p>용량은 휴지통에 있는 파일까지 포함해 계산합니다. 서버에서는 파일을 원래 이름이 아닌 번호로 저장하고, 모든 요청마다 그 파일이 요청한 회원의 것인지 확인합니다. 저장 장치를 꾸린 과정은 <a href="/notes/hdd-power-usb-hub" class="u">개발 노트</a>에 정리해 두었습니다.</p>
+                </div>
+            </section>
+
+            <!-- 자주 묻는 질문 -->
+            <section class="block">
+                <h2>자주 묻는 질문</h2>
+                <div class="text">
+                    <ul class="feats">
+                        <li><h3>용량을 늘릴 수 있나요?</h3><p>기본은 회원마다 5GB입니다. 더 필요하면 메일로 문의해 주세요. 관리자가 회원별로 한도를 조정할 수 있습니다.</p></li>
+                        <li><h3>올리다가 인터넷이 끊기면 어떻게 되나요?</h3><p>큰 파일은 조각 단위로 올라가므로, 이미 올라간 조각은 남아 있고 나머지만 이어서 올리면 됩니다.</p></li>
+                        <li><h3>다른 사람이 내 파일을 볼 수 있나요?</h3><p>다른 회원은 볼 수 없습니다. 다만 불법 파일 대응 같은 운영 목적에 한해 관리자가 열람할 수 있으며, 이 점은 개인정보처리방침에 알려 두었습니다.</p></li>
+                        <li><h3>중요한 파일을 맡겨도 되나요?</h3><p>개인이 운영하는 서비스라 상용 클라우드만큼의 이중 백업은 없습니다. 꼭 필요한 파일은 다른 곳에도 한 부 보관해 주세요.</p></li>
+                    </ul>
                 </div>
             </section>
 
@@ -138,6 +181,7 @@
                     <li><a href="/metaindex"><b>Meta Search</b><span>통합 검색엔진<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></a></li>
                     <li><a href="/pokeindex"><b>포켓몬스터 아스테라</b><span>브라우저 팬게임<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></a></li>
                     <li><a href="/ottindex"><b>OTT Multi-View</b><span>Windows 데스크톱 앱<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></a></li>
+                    <li><a href="/notes"><b>개발 노트</b><span>서버 운영·개발 기록<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></a></li>
                 </ul>
             </nav>
 
