@@ -77,7 +77,10 @@
         .preview-bg.show { display:flex; }
 
         /* 상세 패널 */
-        .detail-panel { transform:translateX(100%); transition:transform .25s ease; }
+        /* 화면 오른쪽 위에 떠 있는 패널: 닫혀 있을 때 목록 자리를 차지하지 않음
+           (예전엔 화면 안에 288px 를 늘 차지해서 휴대폰에서 파일 목록이 좁아지고 이름이 안 보였음) */
+        .detail-panel { position:fixed; top:0; right:0; bottom:0; z-index:60; max-width:100vw; transform:translateX(100%); transition:transform .25s ease; }
+        .detail-panel.show { box-shadow:-12px 0 40px rgba(0,0,0,.25); }
         .detail-panel.show { transform:translateX(0); }
 
         /* 별표 */
@@ -144,12 +147,12 @@
             <i data-lucide="menu" class="w-5 h-5"></i>
         </button>
         <!-- 모바일 로고 -->
-        <div class="lg:hidden flex items-center gap-1.5">
+        <div class="lg:hidden flex items-center gap-1.5 whitespace-nowrap">
             <i data-lucide="cloud" class="w-4 h-4" style="color:var(--accent2)"></i>
             <span class="text-sm font-bold">Cloud Drive</span>
         </div>
         <!-- 검색 -->
-        <div class="flex-1 max-w-lg mx-auto relative">
+        <div class="flex-1 min-w-0 max-w-lg mx-auto relative">
             <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style="color:var(--fg3)"></i>
             <input type="text" id="searchInput" placeholder="파일 검색..."
                    class="search-input w-full rounded-xl pl-10 pr-4 py-2 text-sm" style="color:var(--fg)"
@@ -167,7 +170,7 @@
             <div class="flex items-center gap-1 text-sm" style="color:var(--fg2)">
                 <i data-lucide="user" class="w-3.5 h-3.5"></i>
                 <span id="userName" class="hidden sm:inline"></span>
-                <a id="adminLink" href="/admin#drive" class="hidden text-xs px-2 py-1 rounded-lg border" style="border-color:var(--border,#e5e7eb)">회원 드라이브 관리</a>
+                <a id="adminLink" href="/admin#drive" class="hidden whitespace-nowrap text-xs px-2 py-1 rounded-lg border" style="border-color:var(--border,#e5e7eb)"><span class="hidden sm:inline">회원 드라이브 </span>관리</a>
             </div>
             <button onclick="logout()" class="p-1.5 rounded-lg transition" style="color:var(--fg3)" title="로그아웃">
                 <i data-lucide="log-out" class="w-4 h-4"></i>
